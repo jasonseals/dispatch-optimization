@@ -1,0 +1,988 @@
+openapi: 3.0.1
+info:
+  version: '1.0'
+  title: Dispatch Optimization API
+  description: The Dispatch Optimization API enables programmatic access to dispatch optimization functionality, including event subscriptions (webhooks), recommendation sets, and action execution (e.g., driver and tractor assignments). This API is part of the Innovation Hub platform by McLeod Software.
+  termsOfService: https://mcleodsoftware.com/terms
+  contact:
+    name: API Support
+    email: apisupport@mcleodsoftware.com
+    url: https://mcleodsoftware.com
+  license:
+    name: McLeod Software
+    url: https://mcleodsoftware.com
+security:
+- APIKeyAuth: []
+- OAuth:
+  - dispatchoptimization:fullaccess
+servers:
+- url: https://api.mcleodsoftware.com/dispatch-optimization-sandbox
+  description: Sandbox
+- url: https://api.mcleodsoftware.com/dispatch-optimization
+  description: Live
+paths:
+  /events:
+    get:
+      summary: List Supported Event Types 
+      description: Returns the list of event types that may be used by Dispatch Optimization.
+      tags:
+      - Events
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: prefix
+        in: query
+        description: Filter by event name prefix (e.g., 'recommendation.')
+        required: false
+        schema: 
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventType'
+                required: [events]    
+  /event-subscriptions:
+    get:
+      summary: List Event Subscriptions (Webhooks)
+      description: Returns the list of event subscriptions.
+      tags:
+      - Events 
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: event
+        in: query
+        required: false
+        description: Filter by event type name
+        schema: 
+          type: string
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'     
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Total-Count:
+              $ref: '#/components/headers/Response-X-Total-Count'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventSubscription'
+                required: 
+                - subscriptions
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405':
+          $ref: '#/components/responses/Standard-405'  
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501'
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+    post: 
+      summary: Create, Update, or Insert an Event Subscription (Webhook)
+      description: Creates a webhook subscription for one or more event types. If a subscription with the same subscriptionId exists, it is replaced.
+      tags:
+      - Events
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'   
+      - $ref: '#/components/parameters/X-Idempotency-Key'
+      requestBody:  
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubscriptionCreate'
+      responses:
+        '201':
+          description: Event subscription created
+          content: 
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscription'    
+        '400':
+          $ref: '#/components/responses/Standard-400'  
+        '401':
+          $ref: '#/components/responses/Standard-401'   
+        '403':
+          $ref: '#/components/responses/Standard-403'    
+        '404':
+          $ref: '#/components/responses/Standard-404'  
+        '405':
+          $ref: '#/components/responses/Standard-405'  
+        '500':
+          $ref: '#/components/responses/Standard-500'  
+        '501':
+          $ref: '#/components/responses/Standard-501'  
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+  /driver-events:
+    get:
+      summary: List Recent Driver Events
+      tags:
+      - Events
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: since  
+        in: query
+        required: false
+        description: RFC3339 timestamp to filter events occurring after this time
+        schema:
+          type: string
+          format: date-time
+      - name: limit 
+        in: query
+        required: false
+        description: Maximum number of events to return (default 100, max 500)
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      responses:
+        '200':    
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DriverEvent'  
+  /tractor-events:
+    get:
+      summary: List Recent Tractor Events 
+      tags:
+      - Events
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: since  
+        in: query
+        required: false
+        description: RFC3339 timestamp to filter events occurring after this time
+        schema:
+          type: string
+          format: date-time
+      - name: limit 
+        in: query
+        required: false
+        description: Maximum number of events to return (default 100, max 500)
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      responses:
+        '200':    
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventType'
+  /recommendations:
+    get:
+      summary: List Recent Recommendation Sets
+      description: Returns recent recommendation sets generated by Dispatch Optimization.
+      tags:
+      - Actions 
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: status  
+        in: query
+        required: false
+        description: RFC3339 timestamp to filter recommendation sets generated after this time
+        schema:
+          type: string
+          enum: [pending, applied, rejected, expired]
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':    
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RecommmendationSet'
+  /recommendations/{setId}:
+    get:
+      summary: Get Recommendation Set Details
+      description: Returns the details of a specific recommendation set by its setId.
+      tags:
+      - Actions 
+      parameters:
+      - name: setId
+        in: path
+        required: true
+        description: The ID of the recommendation set
+        schema:
+          type: string
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'      
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommmendationSet'
+  /recommendations/{setId}/acknowledge:
+    post:
+      summary: Acknowledge a Recommendation Set
+      description: Acknowledges a recommendation set identified by its setId.
+      tags:
+      - Actions 
+      parameters:
+      - name: setId
+        in: path
+        required: true
+        description: The ID of the recommendation set
+        schema:
+          type: string
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'      
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum: [apply, reject]
+      responses:
+        '202':
+          description: Accepted
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '500':
+          $ref: '#/components/responses/Standard-500'
+  /actions:
+    get: 
+      summary: List Supported Actions
+      description: Get a list of supported actions that can be executed via the Dispatch Optimization API.
+      tags:
+      - Actions
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      responses:
+        '200':
+          description: OK
+          content: 
+            application/json:
+              schema:
+                type: object
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ActionType'
+                required: 
+                - Actions
+              example: 
+              - name: sendInitialInvite
+                description: Send invitation emails to listed recipients.
+                inputSchema:
+                  $ref: '#/components/schemas/SendInitialInviteInput'  
+              - name: createOrderRequest
+                description: Create an order request for dispatch optimization.
+                inputSchema:
+                  $ref: '#/components/schemas/CreateOrderRequestInput'  
+              - name: deleteOrder
+                description: Delete an existing order from dispatch optimization.
+                inputSchema:
+                  $ref: '#/components/schemas/DeleteOrderInput'      
+              - name: executeBatch          
+                description: Execute a transactional batch of actions.
+                inputSchema:
+                  $ref: '#/components/schemas/ExecuteBatchInput'         
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405': 
+          $ref: '#/components/responses/Standard-405'
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501' 
+        '502':
+          $ref: '#/components/responses/Standard-502'
+        '503':
+          $ref: '#/components/responses/Standard-503'    
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+      x-codeSamples:
+        - lang: cURL
+          label: Example     
+          source: |
+            curl -X GET "https://api.mcleodsoftware.com/dispatch-optimization/actions" \
+            -H "X-Api-Key: {your_api_key}" \
+            -H "Authorization: Bearer {your_oauth_token}" \
+            -H "X-Mcld-Tenant: {your_tenant_key}" \
+            -H "X-Correlation-Id: {optional_correlation_id}"
+      security:
+      - OAuth:
+        - dispatchoptimization:fullaccess
+    post:
+      summary: Execute an Action or Submit a Transactional Batch
+      description: Executes a single action, such as assigning a driver or tractor, OR submits the 'executeBatch' action, which is a container of actions. Batches are processed FIFO on the tenant queue. In 'atomic mode, the batch fails if all actions do not succeed. In 'bestEffort' mode, the server attempts as many submissions as possible and reports per-item status.
+      tags:
+      - Actions 
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - $ref: '#/components/parameters/X-Idempotency-Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              $ref: '#/components/schemas/ActionRequest'
+            examples:
+              singleAction:
+                summary: Single Action
+                value: 
+                  actionName: assign.driver
+                  parameters:
+                    movementId: 525591
+                    driverId: PAGEA
+              transactionalBatchAtomic:
+                summary: Transactional Batch (Atomic)
+                value:
+                  actionName: executeBatch
+                  parameters:
+                    batchId: B-20251023-001
+                    mode: atomic
+                    items:
+                      - actionName: assign.driver
+                        parameters: 
+                          movementId: 525591
+                          driverId: PAGEA
+                      - actionName: assign.tractor
+                        parameters: 
+                          movementId: 525591
+                          tractorId: 174
+              transactionalBatchBestEffort:
+                summary: Transactional Batch (Best Effort)
+                value:
+                  actionName: executeBatch
+                  parameters:
+                    batchId: B-20251023-002
+                    mode: bestEffort
+                    items:
+                      - actionName: assign.driver
+                        parameters: 
+                          movementId: 525591 
+                          driverId: PAGEA
+                      - actionName: assign.tractor
+                        parameters:
+                          movementId: 525591
+                          tractorId: 174
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            Location:
+              description: URL to poll for execution status
+              schema: 
+                type: string
+                format: url
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionAccepted'
+        '400': 
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405':
+          $ref: '#/components/responses/Standard-405'
+        '409':
+          description: Conflict (e.g., immutable batch re-submission without PUT semantics)
+          content:
+            application/json:
+              schema: 
+                $ref: '#/components/schemas/Error'   
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501'  
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+  /actions/{requestId}:
+    get:
+      summary: Get Action or Batch Execution Status
+      description: Returns the execution status of a previously submitted action or batch using the requestId returned in the initial response.
+      tags:
+      - Actions
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        description: The ID returned in the batch request or ActionAccepted.requestId
+        schema: 
+          type: string
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'      
+      responses:
+        '200':
+          description: OK
+          content: 
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ActionStatus'
+                  - $ref: '#/components/schemas/BatchStatus'
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405':
+          $ref: '#/components/responses/Standard-405'  
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501'  
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+      security:
+        - OAuth:
+          - dispatchoptimization:fullaccess 
+  /actions/{batchId}:
+    put:
+      summary: Replace a Previously Submitted Batch in its Entirety
+      description: Batches are immutable. They can be replaced by re'PUT'ing the entire batch with the same batchId.
+      tags:
+      - Actions 
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - $ref: '#/components/parameters/X-Idempotency-Key'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content: 
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteBatchInput'    
+      responses:
+        '202':
+          description: Accepted (replacement enqueued)
+          content: 
+            application/json: 
+              schema: 
+                $ref: '#/components/schemas/ActionAccepted'
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405':
+          $ref: '#/components/responses/Standard-405'  
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501'  
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+      security:
+        - OAuth:
+          - dispatchoptimization:fullaccess 
+    delete:
+      summary: Delete a Queued Batch
+      description: Deletes a batch that is still in the queue and has not yet started processing.
+      tags: 
+      - Actions
+      parameters:
+      - $ref: '#/components/parameters/X-Correlation-Id'
+      - $ref: '#/components/parameters/X-Api-Key'
+      - $ref: '#/components/parameters/Authorization'
+      - $ref: '#/components/parameters/X-Mcld-Tenant'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Standard-400'
+        '401':
+          $ref: '#/components/responses/Standard-401'
+        '403':
+          $ref: '#/components/responses/Standard-403'
+        '404':
+          $ref: '#/components/responses/Standard-404'
+        '405':
+          $ref: '#/components/responses/Standard-405'   
+        '409':
+          description: Conflict (batch has already started or completed)   
+        '500':
+          $ref: '#/components/responses/Standard-500'
+        '501':
+          $ref: '#/components/responses/Standard-501'  
+        '502':
+          $ref: '#/components/responses/Standard-502'  
+        '503':
+          $ref: '#/components/responses/Standard-503'  
+        '504':
+          $ref: '#/components/responses/Standard-504'  
+      security:
+        - OAuth:
+          - dispatchoptimization:fullaccess         
+tags:
+- name: InnovationHub
+  description: This API is part of Innovation Hub
+components:
+  securitySchemes:
+    APIKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    OAuth:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.mcleodsoftware.com/authorize
+          tokenUrl: https://auth.mcleodsoftware.com/token
+          scopes:
+            dispatchoptimization:fullaccess: Full access to Dispatch Optimization API
+
+  parameters:
+    X-Correlation-Id:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema: { type: string }
+      description: Optional correlation identifier for tracing.
+    X-Api-Key:
+      name: X-Api-Key
+      in: header
+      required: true
+      schema: { type: string }
+      description: API key issued by Innovation Hub.
+    Authorization:
+      name: Authorization
+      in: header
+      required: true
+      schema: { type: string }
+      description: Bearer token (OAuth 2.0).
+    X-Mcld-Tenant:
+      name: X-Mcld-Tenant
+      in: header
+      required: true
+      schema: { type: string }
+      description: Tenant key for multi-tenant routing.
+    X-Idempotency-Key:
+      name: X-Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+      description: Unique key to make POST/PUT requests idempotent.
+    Page:
+      name: page
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+
+  headers:
+    Response-X-Total-Count:
+      description: Total number of items available for pagination.
+      schema: { type: integer }
+    Webhook-X-Signature:
+      description: HMAC-SHA256 of the request body using the subscription secret.
+      schema: { type: string }
+    Webhook-X-Timestamp:
+      description: RFC3339 timestamp of when the event was produced.
+      schema: { type: string }
+
+  responses:
+    Standard-400:
+      description: Bad Request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Standard-401:
+      description: Unauthorized
+    Standard-403:
+      description: Forbidden
+    Standard-404:
+      description: Not Found
+    Standard-405:
+      description: Method Not Allowed
+    Standard-409:
+      description: Conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Standard-500:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Standard-501:
+      description: Not Implemented
+    Standard-502:
+      description: Bad Gateway
+    Standard-503:
+      description: Service Unavailable
+    Standard-504:
+      description: Gateway Timeout
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              issue: { type: string }
+
+    EventType:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+      required: [name]
+
+    EventSubscription:
+      type: object
+      properties:
+        subscriptionId: { type: string }
+        events:
+          type: array
+          items: { type: string }
+        callbackUrl: { type: string, format: uri }
+        secret: { type: string, writeOnly: true }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+      required: [subscriptionId, events, callbackUrl, active]
+
+    EventSubscriptionCreate:
+      allOf:
+        - $ref: '#/components/schemas/EventSubscription'
+
+    ActionType:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        inputSchema:
+          type: object
+          description: JSON Schema describing expected parameters
+      required: [name]
+
+    AssignDriverInput:
+      type: object
+      properties:
+        movementId: { type: string }
+        driverId: { type: string }
+      required: [movementId, driverId]
+
+    AssignTractorInput:
+      type: object
+      properties:
+        movementId: { type: string }
+        tractorId: { type: string }
+      required: [movementId, tractorId]
+
+    ActionRequest:
+      type: object
+      properties:
+        actionName:
+          type: string
+          description: e.g., 'assign.driver' or 'executeBatch'
+        parameters:
+          type: object
+      required: [actionName, parameters]
+
+    ActionAccepted:
+      type: object
+      properties:
+        requestId: { type: string }
+        statusUrl: { type: string, format: uri }
+        enqueuedAt: { type: string, format: date-time }
+        positionInQueue: { type: integer, minimum: 0 }
+      required: [requestId, statusUrl]
+
+    ActionStatus:
+      type: object
+      properties:
+        requestId: { type: string }
+        status: { type: string, enum: [queued, running, succeeded, failed] }
+        startedAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        result: { type: object, nullable: true }
+        error: { $ref: '#/components/schemas/Error' }
+
+    ExecuteBatchInput:
+      type: object
+      properties:
+        batchId: { type: string, description: Client-provided batch identifier }
+        mode: { type: string, enum: [atomic, bestEffort], default: atomic }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              actionName: { type: string }
+              parameters: { type: object }
+            required: [actionName, parameters]
+      required: [batchId, items]
+
+    BatchStatus:
+      type: object
+      properties:
+        batchId: { type: string }
+        status: { type: string, enum: [queued, running, succeeded, partial, failed] }
+        startedAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        mode: { type: string, enum: [atomic, bestEffort] }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            succeeded: { type: integer }
+            failed: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              actionName: { type: string }
+              status: { type: string, enum: [succeeded, failed, skipped] }
+              result: { type: object, nullable: true }
+              error: { $ref: '#/components/schemas/Error' }
+
+    DriverEvent:
+      type: object
+      properties:
+        eventId: { type: string }     
+        type:
+          type: string
+          description: Type of driver event 
+          enum: [driver.updated, driver.created, driver.deactivated]  
+        occurredAt: { type: string, format: date-time }
+        driverId: { type: string }
+        payload:      
+          type: object
+          properties:
+            reason: { type: string }
+            profile: 
+              type: object
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                email: { type: string }
+                phone: { type: string } 
+                active: { type: boolean }
+              additionalProperties: true   
+      required: [eventId, type, occurredAt, driverId]
+    
+    TractorEvent:
+      type: object
+      properties:
+        eventId: { type: string }
+        type:
+          type: string
+          description: Type of tractor event (e.g., 'location.update')
+          enum: [tractor.updated, tractor.location.updated, tractor.status.changed]
+        occurredAt: { type: string, format: date-time }
+        tractorId: { type: string }
+        payload:
+          type: object
+          properties:
+            status: { type: string }
+            location: 
+              type: object
+              properties:
+                latitude: { type: number }
+                longitude: { type: number }
+                reportedAt: { type: string, format: date-time }
+            attributes:
+              type: object
+              additionalProperties: true 
+      required: [eventId, type, occurredAt, tractorId]
+    
+    RecommendationItem:
+      type: object
+      properties:
+        movementId: { type: string }
+        driverId: { type: string, nullable: true }
+        tractorId: { type: string, nullable: true }
+        score: { type: number, format: float }
+        rationale: { type: string, nullable: true }
+      required: [movementId]
+    
+    RecommmendationSet:
+      type: object
+      properties:
+        setId: { type: string }
+        status:
+          type: string
+          enum: [pending, applied, rejected, expired]
+          default: pending
+        generatedAt: { type: string, format: date-time }
+        items:
+          type: array 
+          items: { $ref: '#/components/schemas/RecommendationItem' }
+      required: [setId, generatedAt, items]
+    
+    SendInitialInviteInput:
+      type: object
+      properties:
+        emails:
+          type: string
+      example: |
+        {
+          "emails": "email1@mcleod.com, email2@mcleod.com"
+        }
+
+    CreateOrderRequestInput:  
+      type: object
+      properties:
+        data:
+          type: string
+      example: |
+        {
+          "data": "(body)"
+        }       
+
+    DeleteOrderInput:
+      type: object
+      properties:
+        orderId:  
+          type: string
+      example: |
+        {
+          "orderId": "0264313"
+        }   
+x-api-style:
+  pagination: cursor-or-page
+  idempotency: header:X-Idempotency-Key
+  queueing: per-tenant FIFO for batches
+
+
+
