@@ -68,6 +68,13 @@ paths:
           minimum: 1
           maximum: 200
           default: 50  
+      - name: coldStart
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          description: When true, this includes inital coldstart records at the beginning of the event list. These records represent the current known state of in-scope entities (such as drivers and tractors) and provide baseline context for subsequent change events.    
       responses:
         '200':
           description: OK
@@ -598,6 +605,10 @@ components:
         events:
           type: array
           items: { type: string }
+        coldStart: 
+          type: boolean
+          default: false
+          description: When true, this subscription will deliver a baseline set of coldstart records before normal event flow begins. These records have 'coldstart:true' in their event payloads.
         callbackUrl: { type: string, format: uri }
         secret: { type: string, writeOnly: true }
         active: { type: boolean }
@@ -661,6 +672,10 @@ components:
         tenant:
           type: string
           description: Tenant key associated with the event
+        coldStart:
+          type: boolean
+          default: false
+          description: True if this event represents a coldstart record rather than a change event. Coldstart events provide initial baseline data for an entity when a stream or subscription begins, or when a new in-scope entity is discovered later.  
         resource: 
           type: object
           description: Event-specific payload
